@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         _activityTracker = new ActivityTracker(_db);
         _activityTracker.Start();
 
-        TrayIcon.Icon = CreateTrayIcon();
+        TrayIcon.Icon = LoadIconResource("icons/green.ico");
 
         _bgTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
         _bgTimer.Tick += async (_, _) => await RunDiagnosticsAndSaveAsync();
@@ -53,6 +53,7 @@ public partial class MainWindow : Window
                 QuickCpuText.Text = $"{cpu:F0}%";
                 QuickRamText.Text = $"{ram:F0}%";
                 QuickUptimeText.Text = $"{uptime:F1} ч";
+                UpdateTrayIconByUptime(uptime);
             }
         };
         _liveTimer.Start();
@@ -109,6 +110,7 @@ public partial class MainWindow : Window
         DetailsGrid.ItemsSource = report.Metrics;
 
         TrayIcon.ToolTipText = $"Время работы: {report.UptimeHours:F1} ч";
+        UpdateTrayIconByUptime(report.UptimeHours);
 
         if (report.RamTotalGb > 0)
         {
@@ -295,18 +297,34 @@ public partial class MainWindow : Window
             Hardcodet.Wpf.TaskbarNotification.BalloonIcon.Info);
     }
 
-    private static System.Drawing.Icon CreateTrayIcon()
+    private string _currentTrayIconPath = string.Empty;
+
+    private void UpdateTrayIconByUptime(double uptimeHours)
     {
-        using var bmp = new System.Drawing.Bitmap(32, 32);
-        using var g = System.Drawing.Graphics.FromImage(bmp);
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        g.Clear(System.Drawing.Color.Transparent);
-        using var brush = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(37, 99, 235));
-        g.FillEllipse(brush, 2, 2, 28, 28);
-        using var font = new System.Drawing.Font("Segoe UI", 14, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel);
-        using var textBrush = new System.Drawing.SolidBrush(System.Drawing.Color.White);
-        g.DrawString("PC", font, textBrush, 4, 7);
-        return System.Drawing.Icon.FromHandle(bmp.GetHicon());
+        string path = uptimeHours < 4 ? "icons/green.ico"
+            : uptimeHours < 12 ? "icons/blue.ico"
+            : uptimeHours < 24 ? "icons/orange.ico"
+            : "icons/red.ico";
+
+        if (path == _currentTrayIconPath) return;
+        var icon = LoadIconResource(path);
+        if (icon != null)
+        {
+            TrayIcon.Icon = icon;
+            _currentTrayIconPath = path;
+        }
+    }
+
+    private static System.Drawing.Icon? LoadIconResource(string relativePath)
+    {
+        try
+        {
+            var uri = new Uri($"pack://application:,,,/{relativePath}", UriKind.Absolute);
+            var streamInfo = Application.GetResourceStream(uri);
+            if (streamInfo == null) return null;
+            return new System.Drawing.Icon(streamInfo.Stream);
+        }
+        catch { return null; }
     }
 
     private void TrayIcon_DoubleClick(object sender, RoutedEventArgs e)
