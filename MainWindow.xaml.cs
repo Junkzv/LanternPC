@@ -321,6 +321,7 @@ public partial class MainWindow : Window
         }
         activityTracker.Dispose();
         bgTimer.Stop();
+        liveTimer.Stop();
         TrayIcon.Dispose();
         base.OnClosing(e);
     }
@@ -359,7 +360,8 @@ public partial class MainWindow : Window
             var uri = new Uri($"pack://application:,,,/{relativePath}", UriKind.Absolute);
             var streamInfo = Application.GetResourceStream(uri);
             if (streamInfo == null) return null;
-            return new System.Drawing.Icon(streamInfo.Stream);
+            using var stream = streamInfo.Stream;
+            return new System.Drawing.Icon(stream);
         }
         catch { return null; }
     }
