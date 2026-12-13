@@ -91,12 +91,13 @@ public partial class MainWindow : Window
         VerdictSummaryText.Text = report.VerdictSummary;
         UptimeVerdictText.Text = report.UptimeVerdict;
 
-        ScoreBadge.Background = report.OverallLevel switch
-        {
-            HealthLevel.Good => new SolidColorBrush(Color.FromRgb(16, 185, 129)),
-            HealthLevel.Warning => new SolidColorBrush(Color.FromRgb(245, 158, 11)),
-            _ => new SolidColorBrush(Color.FromRgb(239, 68, 68))
-        };
+        var accentColor = report.Score >= 90 ? Color.FromRgb(16, 185, 129)
+            : report.Score >= 75 ? Color.FromRgb(59, 130, 246)
+            : report.Score >= 50 ? Color.FromRgb(245, 158, 11)
+            : Color.FromRgb(239, 68, 68);
+        var accentBrush = new SolidColorBrush(accentColor);
+        Resources["AccentBrush"] = accentBrush;
+        ScoreBadge.Background = accentBrush;
 
         QuickCpuText.Text = $"{report.CpuLoadPercent:F0}%";
         QuickRamText.Text = $"{report.RamUsedPercent:F0}%";
