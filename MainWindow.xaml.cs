@@ -21,46 +21,46 @@ namespace PcHealthMonitor;
 
 public partial class MainWindow : Window
 {
-    private readonly HistoryDatabase _db;
-    private readonly DiagnosticsService _diagnostics;
-    private readonly ActivityTracker _activityTracker;
-    private readonly DispatcherTimer _bgTimer;
-    private readonly DispatcherTimer _liveTimer;
-    private bool _isExiting;
-    private bool _isDarkTheme = true;
+    private readonly HistoryDatabase db;
+    private readonly DiagnosticsService diagnostics;
+    private readonly ActivityTracker activityTracker;
+    private readonly DispatcherTimer bgTimer;
+    private readonly DispatcherTimer liveTimer;
+    private bool isExiting;
+    private bool isDarkTheme = true;
 
     public MainWindow()
     {
         InitializeComponent();
 
-        _db = new HistoryDatabase();
-        _diagnostics = new DiagnosticsService();
-        _activityTracker = new ActivityTracker(_db);
-        _activityTracker.Start();
+        db = new HistoryDatabase();
+        diagnostics = new DiagnosticsService();
+        activityTracker = new ActivityTracker(db);
+        activityTracker.Start();
 
         TrayIcon.Icon = LoadIconResource("icons/green.ico");
 
-        _bgTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
-        _bgTimer.Tick += async (_, _) => await RunDiagnosticsAndSaveAsync();
-        _bgTimer.Start();
+        bgTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
+        bgTimer.Tick += async (_, _) => await RunDiagnosticsAndSaveAsync();
+        bgTimer.Start();
 
-        _liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _liveTimer.Tick += async (_, _) =>
+        liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        liveTimer.Tick += async (_, _) =>
         {
             if (IsVisible)
             {
-                var (cpu, ram, uptime) = await _diagnostics.GetLiveMetricsAsync();
+                var (cpu, ram, uptime) = await diagnostics.GetLiveMetricsAsync();
                 QuickCpuText.Text = $"{cpu:F0}%";
                 QuickRamText.Text = $"{ram:F0}%";
                 QuickUptimeText.Text = $"{uptime:F1} ч";
                 UpdateTrayIconByUptime(uptime);
             }
         };
-        _liveTimer.Start();
+        liveTimer.Start();
 
         Loaded += async (_, _) =>
         {
-            SetWindowTitleBarTheme(_isDarkTheme);
+            SetWindowTitleBarTheme(isDarkTheme);
             await RunDiagnosticsAndSaveAsync();
             RefreshAppsTables();
             RefreshResourcesGrid();
@@ -71,8 +71,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            var report = await _diagnostics.RunFullDiagnosticsAsync();
-            _db.SaveSnapshot(report);
+            var report = await diagnostics.RunFullDiagnosticsAsync();
+            db.SaveSnapshot(report);
             UpdateVerdictUi(report);
             RefreshCharts();
             GC.Collect(2, GCCollectionMode.Optimized);
@@ -124,7 +124,7 @@ public partial class MainWindow : Window
                     : "Память почти заполнена - закройте лишние тяжёлые программы.";
         }
 
-        var todaySnapshots = _db.GetSnapshots(1);
+        var todaySnapshots = db.GetSnapshots(1);
         if (todaySnapshots.Count > 0)
         {
             double avgScore = todaySnapshots.Average(s => s.Score);
@@ -141,13 +141,13 @@ public partial class MainWindow : Window
         if (ChartsPeriodCombo?.SelectedItem is not ComboBoxItem item) return;
         int days = int.TryParse(item.Tag?.ToString(), out var d) ? d : 1;
 
-        var snapshots = _db.GetSnapshots(days);
+        var snapshots = db.GetSnapshots(days);
         if (snapshots.Count == 0) return;
 
         var labels = snapshots.Select(s => days == 1 ? s.Timestamp.ToString("HH:mm") : s.Timestamp.ToString("dd.MM HH:mm")).ToArray();
 
-        var labelColor = _isDarkTheme ? SKColors.LightGray : SKColors.DimGray;
-        var frameFill = _isDarkTheme ? new SKColor(30, 30, 36) : new SKColor(255, 255, 255);
+        var labelColor = isDarkTheme ? SKColors.LightGray : SKColors.DimGray;
+        var frameFill = isDarkTheme ? new SKColor(30, 30, 36) : new SKColor(255, 255, 255);
 
         ScoreChart.DrawMarginFrame = new DrawMarginFrame { Fill = new SolidColorPaint(frameFill) };
         ScoreChart.LegendTextPaint = new SolidColorPaint(labelColor);
@@ -198,12 +198,12 @@ public partial class MainWindow : Window
         if (AppsPeriodCombo?.SelectedItem is not ComboBoxItem item) return;
         int days = int.TryParse(item.Tag?.ToString(), out var d) ? d : 1;
 
-        AppsUnifiedGrid.ItemsSource = _db.GetTopApps(days, sortByAfk: false, limit: 100);
+        AppsUnifiedGrid.ItemsSource = db.GetTopApps(days, sortByAfk: false, limit: 100);
     }
 
     private void RefreshResourcesGrid()
     {
-        var list = _diagnostics.GetTopResourceProcesses(30);
+        var list = diagnostics.GetTopResourceProcesses(30);
         ResourcesGrid.ItemsSource = list;
         var top3 = list.Take(3).Select(p => $"{p.Name} ({p.MemoryFormatted})");
         Top3ProcessesText.Text = top3.Any() ? string.Join("  •  ", top3) : "-";
@@ -230,8 +230,8 @@ public partial class MainWindow : Window
 
     private void ToggleTheme_Click(object sender, RoutedEventArgs e)
     {
-        _isDarkTheme = !_isDarkTheme;
-        if (_isDarkTheme)
+        isDarkTheme = !isDarkTheme;
+        if (isDarkTheme)
         {
             Resources["WindowBg"] = new SolidColorBrush(Color.FromRgb(18, 18, 22));
             Resources["CardBg"] = new SolidColorBrush(Color.FromRgb(30, 30, 36));
@@ -255,7 +255,7 @@ public partial class MainWindow : Window
             Resources["HeaderText"] = new SolidColorBrush(Color.FromRgb(17, 24, 39));
             ThemeToggleBtn.Content = "☀️";
         }
-        SetWindowTitleBarTheme(_isDarkTheme);
+        SetWindowTitleBarTheme(isDarkTheme);
         RefreshCharts();
     }
 
@@ -276,29 +276,29 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (!_isExiting)
+        if (!isExiting)
         {
             e.Cancel = true;
             Hide();
             GC.Collect(2, GCCollectionMode.Optimized);
             return;
         }
-        _activityTracker.Dispose();
-        _bgTimer.Stop();
+        activityTracker.Dispose();
+        bgTimer.Stop();
         TrayIcon.Dispose();
         base.OnClosing(e);
     }
 
     private async void TrayIcon_LeftClick(object sender, RoutedEventArgs e)
     {
-        var (cpu, ram, uptime) = await _diagnostics.GetLiveMetricsAsync();
+        var (cpu, ram, uptime) = await diagnostics.GetLiveMetricsAsync();
         TrayIcon.ShowBalloonTip(
-            "PC Health Monitor",
+            "LanternPC",
             $"Балл: {ScoreText.Text}/100 | CPU: {cpu:F0}% | RAM: {ram:F0}% | Аптайм: {uptime:F1} ч",
             Hardcodet.Wpf.TaskbarNotification.BalloonIcon.Info);
     }
 
-    private string _currentTrayIconPath = string.Empty;
+    private string currentTrayIconPath = string.Empty;
 
     private void UpdateTrayIconByUptime(double uptimeHours)
     {
@@ -307,12 +307,12 @@ public partial class MainWindow : Window
             : uptimeHours < 24 ? "icons/orange.ico"
             : "icons/red.ico";
 
-        if (path == _currentTrayIconPath) return;
+        if (path == currentTrayIconPath) return;
         var icon = LoadIconResource(path);
         if (icon != null)
         {
             TrayIcon.Icon = icon;
-            _currentTrayIconPath = path;
+            currentTrayIconPath = path;
         }
     }
 
@@ -339,7 +339,7 @@ public partial class MainWindow : Window
 
     private void TrayExit_Click(object sender, RoutedEventArgs e)
     {
-        _isExiting = true;
+        isExiting = true;
         Close();
     }
 }

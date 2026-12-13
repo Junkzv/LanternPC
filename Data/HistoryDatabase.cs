@@ -8,8 +8,8 @@ namespace PcHealthMonitor.Data;
 
 public class HistoryDatabase
 {
-    private readonly string _connectionString;
-    private readonly object _lock = new();
+    private readonly string connectionString;
+    private readonly object dbLock = new();
 
     public HistoryDatabase()
     {
@@ -17,15 +17,15 @@ public class HistoryDatabase
         var dir = Path.Combine(appData, "PcHealthMonitor");
         Directory.CreateDirectory(dir);
         var dbPath = Path.Combine(dir, "history.db");
-        _connectionString = $"Data Source={dbPath}";
+        connectionString = $"Data Source={dbPath}";
         Initialize();
     }
 
     private void Initialize()
     {
-        lock (_lock)
+        lock (dbLock)
         {
-            using var conn = new SqliteConnection(_connectionString);
+            using var conn = new SqliteConnection(connectionString);
             conn.Open();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
@@ -49,7 +49,6 @@ public class HistoryDatabase
             ";
             cmd.ExecuteNonQuery();
 
-            // Очистка данных старше 30 дней
             using var cleanup = conn.CreateCommand();
             var cutoff = DateTime.Now.AddDays(-30).ToString("yyyy-MM-dd");
             cleanup.CommandText = @"
@@ -64,9 +63,9 @@ public class HistoryDatabase
 
     public void SaveSnapshot(DiagnosticReport report)
     {
-        lock (_lock)
+        lock (dbLock)
         {
-            using var conn = new SqliteConnection(_connectionString);
+            using var conn = new SqliteConnection(connectionString);
             conn.Open();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
@@ -85,9 +84,9 @@ public class HistoryDatabase
     public List<HealthSnapshot> GetSnapshots(int days)
     {
         var result = new List<HealthSnapshot>();
-        lock (_lock)
+        lock (dbLock)
         {
-            using var conn = new SqliteConnection(_connectionString);
+            using var conn = new SqliteConnection(connectionString);
             conn.Open();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
@@ -118,9 +117,9 @@ public class HistoryDatabase
         if (string.IsNullOrWhiteSpace(processName)) return;
         var today = DateTime.Now.ToString("yyyy-MM-dd");
 
-        lock (_lock)
+        lock (dbLock)
         {
-            using var conn = new SqliteConnection(_connectionString);
+            using var conn = new SqliteConnection(connectionString);
             conn.Open();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
@@ -144,9 +143,9 @@ public class HistoryDatabase
         var sinceDate = DateTime.Now.AddDays(-(days - 1)).ToString("yyyy-MM-dd");
         var orderCol = sortByAfk ? "total_afk" : "total_active";
 
-        lock (_lock)
+        lock (dbLock)
         {
-            using var conn = new SqliteConnection(_connectionString);
+            using var conn = new SqliteConnection(connectionString);
             conn.Open();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $@"

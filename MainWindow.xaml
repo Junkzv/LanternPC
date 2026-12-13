@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
         xmlns:tb="http://www.hardcodet.net/taskbar"
-        Title="PC Health Monitor - Диагностика Windows 11"
+        Title="LanternPC - Диагностика Windows 11"
         Height="720" Width="1060" MinHeight="600" MinWidth="880"
         Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextPrimary}"
         WindowStartupLocation="CenterScreen">
@@ -120,7 +120,7 @@
 
         <!-- Иконка в трее -->
         <tb:TaskbarIcon x:Name="TrayIcon"
-                        ToolTipText="PC Health Monitor - работает в фоне"
+                        ToolTipText="LanternPC - работает в фоне"
                         TrayLeftMouseUp="TrayIcon_LeftClick"
                         TrayMouseDoubleClick="TrayIcon_DoubleClick">
             <tb:TaskbarIcon.ContextMenu>
@@ -139,7 +139,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Text="PC Health Monitor" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                <TextBlock Text="LanternPC" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
                 <TextBlock x:Name="LastCheckText" Text="Фоновый мониторинг активен • Проверка..." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

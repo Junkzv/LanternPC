@@ -9,21 +9,21 @@ namespace PcHealthMonitor.Core;
 
 public class ActivityTracker : IDisposable
 {
-    private readonly HistoryDatabase _db;
-    private readonly System.Timers.Timer _timer;
+    private readonly HistoryDatabase db;
+    private readonly System.Timers.Timer timer;
     private const int IntervalSeconds = 5;
-    private const uint AfkThresholdMs = 60_000; // 60 секунд без ввода = АФК
+    private const uint AfkThresholdMs = 60_000;
 
     public ActivityTracker(HistoryDatabase db)
     {
-        _db = db;
-        _timer = new System.Timers.Timer(IntervalSeconds * 1000);
-        _timer.Elapsed += OnTick;
-        _timer.AutoReset = true;
+        this.db = db;
+        timer = new System.Timers.Timer(IntervalSeconds * 1000);
+        timer.Elapsed += OnTick;
+        timer.AutoReset = true;
     }
 
-    public void Start() => _timer.Start();
-    public void Stop() => _timer.Stop();
+    public void Start() => timer.Start();
+    public void Stop() => timer.Stop();
 
     private void OnTick(object? sender, ElapsedEventArgs e)
     {
@@ -35,10 +35,9 @@ public class ActivityTracker : IDisposable
 
             if (!isAfk && !string.IsNullOrEmpty(fgProcess))
             {
-                _db.RecordAppUsage(fgProcess, IntervalSeconds, 0);
+                db.RecordAppUsage(fgProcess, IntervalSeconds, 0);
             }
 
-            // Учитываем запущенные оконные приложения, которые сейчас простаивают в фоне (или в АФК)
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var proc in Process.GetProcesses())
             {
@@ -49,10 +48,9 @@ public class ActivityTracker : IDisposable
                     if (string.IsNullOrWhiteSpace(name)) continue;
                     if (!seen.Add(name)) continue;
 
-                    // Если пользователь в АФК — простаивают все оконные приложения, иначе — все кроме активного
                     if (isAfk || !name.Equals(fgProcess, StringComparison.OrdinalIgnoreCase))
                     {
-                        _db.RecordAppUsage(name, 0, IntervalSeconds);
+                        db.RecordAppUsage(name, 0, IntervalSeconds);
                     }
                 }
                 catch { }
@@ -91,8 +89,8 @@ public class ActivityTracker : IDisposable
 
     public void Dispose()
     {
-        _timer.Stop();
-        _timer.Dispose();
+        timer.Stop();
+        timer.Dispose();
     }
 
     [DllImport("user32.dll")]
