@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -64,6 +65,8 @@ public partial class MainWindow : Window
             SetWindowTitleBarTheme(isDarkTheme);
             StartupCheck.IsChecked = IsStartupEnabled();
             StartupCheck.Content = StartupCheck.IsChecked == true ? "Автозапуск: Вкл" : "Автозапуск: Выкл";
+            if (Environment.GetCommandLineArgs().Contains("--minimized"))
+                Hide();
             await RunDiagnosticsAndSaveAsync();
             RefreshAppsTables();
             RefreshResourcesGrid();
@@ -235,18 +238,21 @@ public partial class MainWindow : Window
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
-            if (key == null) return;
+            key?.DeleteValue("LanternPC", false);
+
             if (StartupCheck.IsChecked == true)
             {
                 StartupCheck.Content = "Автозапуск: Вкл";
                 var exePath = Environment.ProcessPath;
                 if (!string.IsNullOrEmpty(exePath))
-                    key.SetValue("LanternPC", $"\"{exePath}\"");
+                {
+                    RunSchtasks($"/Create /TN \"LanternPC\" /TR \"\\\"{exePath}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F");
+                }
             }
             else
             {
                 StartupCheck.Content = "Автозапуск: Выкл";
-                key.DeleteValue("LanternPC", false);
+                RunSchtasks("/Delete /TN \"LanternPC\" /F");
             }
         }
         catch { }
@@ -256,10 +262,22 @@ public partial class MainWindow : Window
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", false);
-            return key?.GetValue("LanternPC") != null;
+            return RunSchtasks("/Query /TN \"LanternPC\"") == 0;
         }
         catch { return false; }
+    }
+
+    private static int RunSchtasks(string args)
+    {
+        using var proc = Process.Start(new ProcessStartInfo
+        {
+            FileName = "schtasks.exe",
+            Arguments = args,
+            CreateNoWindow = true,
+            UseShellExecute = false
+        });
+        proc?.WaitForExit(3000);
+        return proc?.ExitCode ?? -1;
     }
 
     private void RefreshApps_Click(object sender, RoutedEventArgs e) => RefreshAppsTables();
