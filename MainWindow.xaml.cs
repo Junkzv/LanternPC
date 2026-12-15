@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -246,7 +247,41 @@ public partial class MainWindow : Window
                 var exePath = Environment.ProcessPath;
                 if (!string.IsNullOrEmpty(exePath))
                 {
-                    RunSchtasks($"/Create /TN \"LanternPC\" /TR \"\\\"{exePath}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F");
+                    var xmlPath = Path.Combine(Path.GetTempPath(), "LanternPC_Task.xml");
+                    var userId = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+                    var xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
+<Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <UserId>{System.Security.SecurityElement.Escape(userId)}</UserId>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id=""Author"">
+      <UserId>{System.Security.SecurityElement.Escape(userId)}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+  </Settings>
+  <Actions Context=""Author"">
+    <Exec>
+      <Command>{System.Security.SecurityElement.Escape(exePath)}</Command>
+      <Arguments>--minimized</Arguments>
+    </Exec>
+  </Actions>
+</Task>";
+                    File.WriteAllText(xmlPath, xml, System.Text.Encoding.Unicode);
+                    RunSchtasks($"/Create /TN \"LanternPC\" /XML \"{xmlPath}\" /F");
+                    try { File.Delete(xmlPath); } catch { }
                 }
             }
             else
