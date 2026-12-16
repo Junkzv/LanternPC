@@ -248,18 +248,15 @@ public partial class MainWindow : Window
                 if (!string.IsNullOrEmpty(exePath))
                 {
                     var xmlPath = Path.Combine(Path.GetTempPath(), "LanternPC_Task.xml");
-                    var userId = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
                     var xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
 <Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
   <Triggers>
     <LogonTrigger>
       <Enabled>true</Enabled>
-      <UserId>{System.Security.SecurityElement.Escape(userId)}</UserId>
     </LogonTrigger>
   </Triggers>
   <Principals>
     <Principal id=""Author"">
-      <UserId>{System.Security.SecurityElement.Escape(userId)}</UserId>
       <LogonType>InteractiveToken</LogonType>
       <RunLevel>HighestAvailable</RunLevel>
     </Principal>
