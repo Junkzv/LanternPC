@@ -233,84 +233,42 @@ public partial class MainWindow : Window
         RefreshAppsTables();
     }
 
+    private static string StartupShortcutPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "LanternPC.lnk");
+
     private void StartupCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
-            key?.DeleteValue("LanternPC", false);
-
             if (StartupCheck.IsChecked == true)
             {
                 StartupCheck.Content = "Автозапуск: Вкл";
                 var exePath = Environment.ProcessPath;
                 if (!string.IsNullOrEmpty(exePath))
                 {
-                    var xmlPath = Path.Combine(Path.GetTempPath(), "LanternPC_Task.xml");
-                    var xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
-<Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
-  <Triggers>
-    <LogonTrigger>
-      <Enabled>true</Enabled>
-    </LogonTrigger>
-  </Triggers>
-  <Principals>
-    <Principal id=""Author"">
-      <LogonType>InteractiveToken</LogonType>
-      <RunLevel>HighestAvailable</RunLevel>
-    </Principal>
-  </Principals>
-  <Settings>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <AllowHardTerminate>true</AllowHardTerminate>
-    <StartWhenAvailable>true</StartWhenAvailable>
-    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-  </Settings>
-  <Actions Context=""Author"">
-    <Exec>
-      <Command>{System.Security.SecurityElement.Escape(exePath)}</Command>
-      <Arguments>--minimized</Arguments>
-    </Exec>
-  </Actions>
-</Task>";
-                    File.WriteAllText(xmlPath, xml, System.Text.Encoding.Unicode);
-                    RunSchtasks($"/Create /TN \"LanternPC\" /XML \"{xmlPath}\" /F");
-                    try { File.Delete(xmlPath); } catch { }
+                    var cmd = $"$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('{StartupShortcutPath.Replace("'", "''")}'); $s.TargetPath = '{exePath.Replace("'", "''")}'; $s.Arguments = '--minimized'; $s.WorkingDirectory = '{Path.GetDirectoryName(exePath)?.Replace("'", "''")}'; $s.Save()";
+                    using var proc = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "powershell.exe",
+                        Arguments = $"-NoProfile -WindowStyle Hidden -Command \"{cmd}\"",
+                        CreateNoWindow = true,
+                        UseShellExecute = false
+                    });
+                    proc?.WaitForExit(3000);
                 }
             }
             else
             {
                 StartupCheck.Content = "Автозапуск: Выкл";
-                RunSchtasks("/Delete /TN \"LanternPC\" /F");
+                if (File.Exists(StartupShortcutPath))
+                    File.Delete(StartupShortcutPath);
             }
         }
         catch { }
     }
 
-    private static bool IsStartupEnabled()
-    {
-        try
-        {
-            return RunSchtasks("/Query /TN \"LanternPC\"") == 0;
-        }
-        catch { return false; }
-    }
-
-    private static int RunSchtasks(string args)
-    {
-        using var proc = Process.Start(new ProcessStartInfo
-        {
-            FileName = "schtasks.exe",
-            Arguments = args,
-            CreateNoWindow = true,
-            UseShellExecute = false
-        });
-        proc?.WaitForExit(3000);
-        return proc?.ExitCode ?? -1;
-    }
+    private static bool IsStartupEnabled() => File.Exists(StartupShortcutPath);
 
     private void RefreshApps_Click(object sender, RoutedEventArgs e) => RefreshAppsTables();
 
